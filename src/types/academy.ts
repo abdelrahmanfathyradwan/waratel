@@ -6,21 +6,11 @@ export type PaymentMethod =
 
 export type SubscriptionStatus = "paid" | "partial" | "unpaid";
 
-export interface Circle {
-  id: string;
-  name: string;
-  teacher_name: string;
-  schedule: string | null;
-  default_fee: number;
-  created_at: string;
-}
-
 export interface Student {
   id: string;
   full_name: string;
   phone: string | null;
   guardian_name: string | null;
-  circle_id: string | null;
   monthly_fee: number;
   is_active: boolean;
   notes: string | null;
@@ -43,7 +33,6 @@ export interface Subscription {
 }
 
 export interface StudentWithPayment extends Student {
-  circle_name: string;
   subscription: Subscription | null;
 }
 
@@ -51,7 +40,6 @@ export interface CreateStudentInput {
   full_name: string;
   phone?: string;
   guardian_name?: string;
-  circle_id?: string | null;
   monthly_fee: number;
   notes?: string;
   pay_immediately?: boolean;

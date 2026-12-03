@@ -84,13 +84,6 @@ export function ReceiptModal({
               </div>
 
               <div className="flex items-center justify-between">
-                <span className="text-slate-500">الحلقة</span>
-                <span className="font-medium text-slate-800">
-                  {student.circle_name}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between">
                 <span className="text-slate-500">عن شهر</span>
                 <span className="font-semibold text-emerald-800">
                   {monthLabel}

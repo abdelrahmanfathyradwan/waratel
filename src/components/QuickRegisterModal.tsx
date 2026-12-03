@@ -2,13 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Plus, UserPlus, X } from "lucide-react";
-import type { Circle, CreateStudentInput, PaymentMethod } from "@/types/academy";
+import type { CreateStudentInput, PaymentMethod } from "@/types/academy";
 import { PAYMENT_METHOD_LABELS, formatBillingMonthArabic } from "@/lib/formatters";
 
 interface QuickRegisterModalProps {
   isOpen: boolean;
   onClose: () => void;
-  circles: Circle[];
   billingMonth: string;
   onSubmit: (input: CreateStudentInput) => Promise<void>;
 }
@@ -23,20 +22,15 @@ const PAYMENT_METHODS: PaymentMethod[] = [
 export function QuickRegisterModal({
   isOpen,
   onClose,
-  circles,
   billingMonth,
   onSubmit,
 }: QuickRegisterModalProps) {
   const nameInputRef = useRef<HTMLInputElement>(null);
 
-  const defaultCircle = circles[0] ?? null;
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [guardianName, setGuardianName] = useState("");
-  const [circleId, setCircleId] = useState<string>(defaultCircle?.id ?? "");
-  const [monthlyFee, setMonthlyFee] = useState<string>(
-    String(defaultCircle?.default_fee ?? 150)
-  );
+  const [monthlyFee, setMonthlyFee] = useState<string>("150");
   const [payImmediately, setPayImmediately] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash");
   const [notes, setNotes] = useState("");
@@ -60,14 +54,6 @@ export function QuickRegisterModal({
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
-
-  const handleCircleChange = (nextCircleId: string) => {
-    setCircleId(nextCircleId);
-    const found = circles.find((c) => c.id === nextCircleId);
-    if (found) {
-      setMonthlyFee(String(found.default_fee));
-    }
-  };
 
   const resetForm = () => {
     setFullName("");
@@ -94,19 +80,16 @@ export function QuickRegisterModal({
     setSubmitting(true);
     setError(null);
     try {
-      await onSubmit(
-        {
-          full_name: fullName.trim(),
-          phone: phone.trim() || undefined,
-          guardian_name: guardianName.trim() || undefined,
-          circle_id: circleId || null,
-          monthly_fee: feeNum,
-          notes: notes.trim() || undefined,
-          pay_immediately: payImmediately,
-          payment_method: paymentMethod,
-          billing_month: billingMonth,
-        }
-      );
+      await onSubmit({
+        full_name: fullName.trim(),
+        phone: phone.trim() || undefined,
+        guardian_name: guardianName.trim() || undefined,
+        monthly_fee: feeNum,
+        notes: notes.trim() || undefined,
+        pay_immediately: payImmediately,
+        payment_method: paymentMethod,
+        billing_month: billingMonth,
+      });
 
       if (keepOpen) {
         resetForm();
@@ -140,7 +123,7 @@ export function QuickRegisterModal({
                 تسجيل طالب جديد بسرعة
               </h2>
               <p className="text-xs text-emerald-200">
-                أدخل الاسم واختر الحلقة — الباقي اختياري للسرعة
+                أدخل الاسم وقيمة الاشتراك — الباقي اختياري للسرعة
               </p>
             </div>
           </div>
@@ -168,44 +151,25 @@ export function QuickRegisterModal({
             </div>
           )}
 
-          {/* اسم الطالب */}
-          <div>
-            <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-              اسم الطالب <span className="text-rose-500">*</span>
-            </label>
-            <input
-              ref={nameInputRef}
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="مثال: عبدالرحمن محمد علي"
-              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-            />
-          </div>
-
-          {/* الحلقة + الاشتراك */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+          {/* اسم الطالب + الاشتراك */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                الحلقة
+                اسم الطالب <span className="text-rose-500">*</span>
               </label>
-              <select
-                value={circleId}
-                onChange={(e) => handleCircleChange(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-slate-900 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
-              >
-                <option value="">بدون حلقة محددة</option>
-                {circles.map((circle) => (
-                  <option key={circle.id} value={circle.id}>
-                    {circle.name}
-                  </option>
-                ))}
-              </select>
+              <input
+                ref={nameInputRef}
+                type="text"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="مثال: عبدالرحمن محمد علي"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+              />
             </div>
 
             <div>
               <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-                الاشتراك الشهري (ج.م)
+                الاشتراك (ج.م)
               </label>
               <input
                 type="number"
@@ -213,7 +177,7 @@ export function QuickRegisterModal({
                 step={10}
                 value={monthlyFee}
                 onChange={(e) => setMonthlyFee(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 font-semibold focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+                className="w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-slate-900 font-bold focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
               />
             </div>
           </div>

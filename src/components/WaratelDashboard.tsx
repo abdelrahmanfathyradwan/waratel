@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  BookOpen,
   Calendar,
   CheckCircle2,
   ChevronLeft,
@@ -22,7 +21,6 @@ import {
   Wallet,
 } from "lucide-react";
 import type {
-  Circle,
   CreateStudentInput,
   PaymentMethod,
   Student,
@@ -31,7 +29,6 @@ import type {
 } from "@/types/academy";
 import {
   cancelPayment,
-  createCircle,
   createStudent,
   deleteStudent,
   fetchAcademyData,
@@ -47,7 +44,6 @@ import {
 import { QuickRegisterModal } from "./QuickRegisterModal";
 import { QuickPayModal } from "./QuickPayModal";
 import { ReceiptModal } from "./ReceiptModal";
-import { CirclesModal } from "./CirclesModal";
 
 type StatusFilter = "all" | "unpaid" | "paid";
 
@@ -55,7 +51,6 @@ export function WaratelDashboard() {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [billingMonth, setBillingMonth] = useState<string>("");
-  const [circles, setCircles] = useState<Circle[]>([]);
   const [students, setStudents] = useState<Student[]>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
   const [mode, setMode] = useState<"supabase" | "local">("local");
@@ -63,10 +58,8 @@ export function WaratelDashboard() {
 
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [circleFilter, setCircleFilter] = useState<string>("all");
 
   const [isRegisterOpen, setIsRegisterOpen] = useState(false);
-  const [isCirclesOpen, setIsCirclesOpen] = useState(false);
   const [payModalStudent, setPayModalStudent] =
     useState<StudentWithPayment | null>(null);
   const [receiptStudent, setReceiptStudent] =
@@ -98,7 +91,6 @@ export function WaratelDashboard() {
         if (!billingMonth) {
           setBillingMonth(targetMonth);
         }
-        setCircles(data.circles);
         setStudents(data.students);
         setSubscriptions(data.subscriptions);
         setMode(data.mode);
@@ -142,17 +134,13 @@ export function WaratelDashboard() {
   }, []);
 
   const enrichedStudents: StudentWithPayment[] = useMemo(() => {
-    const circleMap = new Map(circles.map((c) => [c.id, c.name]));
     const subMap = new Map(subscriptions.map((s) => [s.student_id, s]));
 
     return students.map((student) => ({
       ...student,
-      circle_name:
-        (student.circle_id ? circleMap.get(student.circle_id) : null) ??
-        "غير محدد",
       subscription: subMap.get(student.id) ?? null,
     }));
-  }, [circles, students, subscriptions]);
+  }, [students, subscriptions]);
 
   const stats = useMemo(() => {
     let totalExpected = 0;
@@ -190,20 +178,17 @@ export function WaratelDashboard() {
   const filteredStudents = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return enrichedStudents.filter((s) => {
-      if (circleFilter !== "all" && s.circle_id !== circleFilter) {
-        return false;
-      }
       const isPaid = s.subscription?.status === "paid";
       if (statusFilter === "paid" && !isPaid) return false;
       if (statusFilter === "unpaid" && isPaid) return false;
 
       if (q) {
-        const hay = `${s.full_name} ${s.phone ?? ""} ${s.guardian_name ?? ""} ${s.circle_name}`.toLowerCase();
+        const hay = `${s.full_name} ${s.phone ?? ""} ${s.guardian_name ?? ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [enrichedStudents, circleFilter, statusFilter, searchQuery]);
+  }, [enrichedStudents, statusFilter, searchQuery]);
 
   const handleRegisterStudent = async (input: CreateStudentInput) => {
     const { student, subscription } = await createStudent(input);
@@ -213,11 +198,8 @@ export function WaratelDashboard() {
         ...prev.filter((s) => s.student_id !== student.id),
         subscription,
       ]);
-      const circleName =
-        circles.find((c) => c.id === student.circle_id)?.name ?? "غير محدد";
       showToast(`تم تسجيل "${student.full_name}" وتحصيل الاشتراك بنجاح`, {
         ...student,
-        circle_name: circleName,
         subscription,
       });
     } else {
@@ -314,17 +296,6 @@ export function WaratelDashboard() {
     }
   };
 
-  const handleCreateCircle = async (input: {
-    name: string;
-    teacher_name?: string;
-    schedule?: string;
-    default_fee: number;
-  }) => {
-    const circle = await createCircle(input);
-    setCircles((prev) => [...prev, circle]);
-    showToast(`تمت إضافة "${circle.name}" بنجاح`);
-  };
-
   return (
     <div className="min-h-screen flex flex-col bg-[#FAF9F6]">
       {/* Top Navbar */}
@@ -375,15 +346,6 @@ export function WaratelDashboard() {
               )}
               {mode === "supabase" ? "متصل بـ Supabase" : "وضع التجربة المحلي"}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setIsCirclesOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
-            >
-              <BookOpen className="w-4 h-4 text-emerald-700" />
-              <span className="hidden sm:inline">الحلقات</span>
-            </button>
 
             <button
               type="button"
@@ -518,7 +480,7 @@ export function WaratelDashboard() {
               {stats.totalStudents}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              موزعون على {circles.length} حلقات تحفيظ
+              طلاب أكاديمية ورتل النشطون
             </p>
           </div>
         </section>
@@ -534,24 +496,10 @@ export function WaratelDashboard() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ابحث باسم الطالب أو رقم الهاتف أو الحلقة..."
+                placeholder="ابحث باسم الطالب أو رقم الهاتف أو ولي الأمر..."
                 className="w-full rounded-xl border border-slate-200 bg-slate-50 pr-10 pl-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/15"
               />
             </div>
-
-            {/* Circle Filter */}
-            <select
-              value={circleFilter}
-              onChange={(e) => setCircleFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-700 focus:bg-white focus:border-emerald-600 focus:outline-none"
-            >
-              <option value="all">كل الحلقات</option>
-              {circles.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
 
             {/* Status Tabs */}
             <div className="inline-flex rounded-xl bg-slate-100 p-1">
@@ -620,7 +568,6 @@ export function WaratelDashboard() {
                   <thead>
                     <tr className="border-b border-slate-100 bg-slate-50/80 text-xs font-bold text-slate-500">
                       <th className="px-5 py-3.5">الطالب</th>
-                      <th className="px-4 py-3.5">الحلقة</th>
                       <th className="px-4 py-3.5">الاشتراك</th>
                       <th className="px-4 py-3.5">الحالة ({formatBillingMonthArabic(billingMonth)})</th>
                       <th className="px-5 py-3.5 text-left">إجراء سريع</th>
@@ -656,12 +603,6 @@ export function WaratelDashboard() {
                                 <span>ولي الأمر: {student.guardian_name}</span>
                               )}
                             </div>
-                          </td>
-
-                          <td className="px-4 py-3.5">
-                            <span className="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                              {student.circle_name}
-                            </span>
                           </td>
 
                           <td className="px-4 py-3.5 font-bold text-slate-800">
@@ -772,8 +713,7 @@ export function WaratelDashboard() {
                             {student.full_name}
                           </p>
                           <p className="text-xs text-slate-500 mt-0.5">
-                            {student.circle_name} •{" "}
-                            {formatCurrency(student.monthly_fee)}
+                            الاشتراك: {formatCurrency(student.monthly_fee)}
                           </p>
                         </div>
                         {isPaid ? (
@@ -862,7 +802,6 @@ export function WaratelDashboard() {
         <QuickRegisterModal
           isOpen={isRegisterOpen}
           onClose={() => setIsRegisterOpen(false)}
-          circles={circles}
           billingMonth={billingMonth}
           onSubmit={handleRegisterStudent}
         />
@@ -882,13 +821,6 @@ export function WaratelDashboard() {
         student={receiptStudent}
         billingMonth={billingMonth}
         onClose={() => setReceiptStudent(null)}
-      />
-
-      <CirclesModal
-        isOpen={isCirclesOpen}
-        onClose={() => setIsCirclesOpen(false)}
-        circles={circles}
-        onCreateCircle={handleCreateCircle}
       />
     </div>
   );

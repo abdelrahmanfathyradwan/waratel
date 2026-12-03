@@ -1,7 +1,6 @@
 import { getSupabaseClient } from "./supabase";
 import { generateReceiptNumber, getCurrentBillingMonth } from "./formatters";
 import type {
-  Circle,
   CreateStudentInput,
   RecordPaymentInput,
   Student,
@@ -9,9 +8,8 @@ import type {
 } from "@/types/academy";
 
 const STORAGE_KEYS = {
-  circles: "wratel_circles_v1",
-  students: "wratel_students_v1",
-  subscriptions: "wratel_subscriptions_v1",
+  students: "wratel_students_v2",
+  subscriptions: "wratel_subscriptions_v2",
 };
 
 function makeId(): string {
@@ -22,39 +20,11 @@ function makeId(): string {
 }
 
 function getSeedData(): {
-  circles: Circle[];
   students: Student[];
   subscriptions: Subscription[];
 } {
   const now = new Date().toISOString();
   const currentMonth = getCurrentBillingMonth();
-
-  const circles: Circle[] = [
-    {
-      id: "c1",
-      name: "حلقة الفجر للإتقان",
-      teacher_name: "الشيخ محمود إبراهيم",
-      schedule: "بعد الفجر يومياً",
-      default_fee: 200,
-      created_at: now,
-    },
-    {
-      id: "c2",
-      name: "حلقة النور (المتوسطة)",
-      teacher_name: "الشيخ محمود إبراهيم",
-      schedule: "السبت والاثنين والأربعاء 4 عصراً",
-      default_fee: 150,
-      created_at: now,
-    },
-    {
-      id: "c3",
-      name: "حلقة البراعم (النشء)",
-      teacher_name: "الشيخ محمود إبراهيم",
-      schedule: "الأحد والثلاثاء والخميس 5 مساءً",
-      default_fee: 120,
-      created_at: now,
-    },
-  ];
 
   const students: Student[] = [
     {
@@ -62,7 +32,6 @@ function getSeedData(): {
       full_name: "عبدالرحمن أحمد حسن",
       phone: "01012345678",
       guardian_name: "أحمد حسن",
-      circle_id: "c1",
       monthly_fee: 200,
       is_active: true,
       notes: "حافظ 15 جزءاً ما شاء الله",
@@ -74,7 +43,6 @@ function getSeedData(): {
       full_name: "يوسف محمد السيد",
       phone: "01123456789",
       guardian_name: "محمد السيد",
-      circle_id: "c2",
       monthly_fee: 150,
       is_active: true,
       notes: null,
@@ -86,8 +54,7 @@ function getSeedData(): {
       full_name: "عمر خالد إبراهيم",
       phone: "01234567890",
       guardian_name: "خالد إبراهيم",
-      circle_id: "c3",
-      monthly_fee: 120,
+      monthly_fee: 150,
       is_active: true,
       notes: "جزء عمّ",
       joined_at: "2026-05-10",
@@ -98,7 +65,6 @@ function getSeedData(): {
       full_name: "مصطفى طارق علي",
       phone: "01098765432",
       guardian_name: "طارق علي",
-      circle_id: "c1",
       monthly_fee: 200,
       is_active: true,
       notes: null,
@@ -110,8 +76,7 @@ function getSeedData(): {
       full_name: "أنس ياسر محمود",
       phone: "01554321098",
       guardian_name: "ياسر محمود",
-      circle_id: "c3",
-      monthly_fee: 120,
+      monthly_fee: 150,
       is_active: true,
       notes: null,
       joined_at: "2026-06-01",
@@ -137,8 +102,8 @@ function getSeedData(): {
       id: "sub2",
       student_id: "s3",
       billing_month: currentMonth,
-      amount_due: 120,
-      amount_paid: 120,
+      amount_due: 150,
+      amount_paid: 150,
       status: "paid",
       payment_method: "cash",
       receipt_number: "WRT-2612-1043",
@@ -148,11 +113,10 @@ function getSeedData(): {
     },
   ];
 
-  return { circles, students, subscriptions };
+  return { students, subscriptions };
 }
 
 function readLocalStore(): {
-  circles: Circle[];
   students: Student[];
   subscriptions: Subscription[];
 } {
@@ -160,13 +124,11 @@ function readLocalStore(): {
     return getSeedData();
   }
 
-  const rawCircles = localStorage.getItem(STORAGE_KEYS.circles);
   const rawStudents = localStorage.getItem(STORAGE_KEYS.students);
   const rawSubs = localStorage.getItem(STORAGE_KEYS.subscriptions);
 
-  if (!rawCircles || !rawStudents || !rawSubs) {
+  if (!rawStudents || !rawSubs) {
     const seed = getSeedData();
-    localStorage.setItem(STORAGE_KEYS.circles, JSON.stringify(seed.circles));
     localStorage.setItem(STORAGE_KEYS.students, JSON.stringify(seed.students));
     localStorage.setItem(
       STORAGE_KEYS.subscriptions,
@@ -176,21 +138,16 @@ function readLocalStore(): {
   }
 
   return {
-    circles: JSON.parse(rawCircles) as Circle[],
     students: JSON.parse(rawStudents) as Student[],
     subscriptions: JSON.parse(rawSubs) as Subscription[],
   };
 }
 
 function writeLocalStore(data: {
-  circles?: Circle[];
   students?: Student[];
   subscriptions?: Subscription[];
 }) {
   if (typeof window === "undefined") return;
-  if (data.circles) {
-    localStorage.setItem(STORAGE_KEYS.circles, JSON.stringify(data.circles));
-  }
   if (data.students) {
     localStorage.setItem(STORAGE_KEYS.students, JSON.stringify(data.students));
   }
@@ -203,7 +160,6 @@ function writeLocalStore(data: {
 }
 
 export async function fetchAcademyData(billingMonth: string): Promise<{
-  circles: Circle[];
   students: Student[];
   subscriptions: Subscription[];
   mode: "supabase" | "local";
@@ -211,8 +167,7 @@ export async function fetchAcademyData(billingMonth: string): Promise<{
   const supabase = getSupabaseClient();
 
   if (supabase) {
-    const [circlesRes, studentsRes, subsRes] = await Promise.all([
-      supabase.from("circles").select("*").order("created_at", { ascending: true }),
+    const [studentsRes, subsRes] = await Promise.all([
       supabase.from("students").select("*").order("created_at", { ascending: false }),
       supabase
         .from("subscriptions")
@@ -220,12 +175,10 @@ export async function fetchAcademyData(billingMonth: string): Promise<{
         .eq("billing_month", billingMonth),
     ]);
 
-    if (circlesRes.error) throw circlesRes.error;
     if (studentsRes.error) throw studentsRes.error;
     if (subsRes.error) throw subsRes.error;
 
     return {
-      circles: (circlesRes.data ?? []) as Circle[],
       students: (studentsRes.data ?? []) as Student[],
       subscriptions: (subsRes.data ?? []) as Subscription[],
       mode: "supabase",
@@ -234,7 +187,6 @@ export async function fetchAcademyData(billingMonth: string): Promise<{
 
   const store = readLocalStore();
   return {
-    circles: store.circles,
     students: [...store.students].sort((a, b) =>
       b.created_at.localeCompare(a.created_at)
     ),
@@ -260,7 +212,6 @@ export async function createStudent(input: CreateStudentInput): Promise<{
         full_name: input.full_name.trim(),
         phone: input.phone?.trim() || null,
         guardian_name: input.guardian_name?.trim() || null,
-        circle_id: input.circle_id || null,
         monthly_fee: input.monthly_fee,
         notes: input.notes?.trim() || null,
         is_active: true,
@@ -291,7 +242,6 @@ export async function createStudent(input: CreateStudentInput): Promise<{
     full_name: input.full_name.trim(),
     phone: input.phone?.trim() || null,
     guardian_name: input.guardian_name?.trim() || null,
-    circle_id: input.circle_id || null,
     monthly_fee: input.monthly_fee,
     is_active: true,
     notes: input.notes?.trim() || null,
@@ -441,43 +391,4 @@ export async function deleteStudent(studentId: string): Promise<void> {
     students: store.students.filter((s) => s.id !== studentId),
     subscriptions: store.subscriptions.filter((s) => s.student_id !== studentId),
   });
-}
-
-export async function createCircle(input: {
-  name: string;
-  teacher_name?: string;
-  schedule?: string;
-  default_fee: number;
-}): Promise<Circle> {
-  const supabase = getSupabaseClient();
-  const now = new Date().toISOString();
-
-  if (supabase) {
-    const { data, error } = await supabase
-      .from("circles")
-      .insert({
-        name: input.name.trim(),
-        teacher_name: input.teacher_name?.trim() || "الشيخ محمود إبراهيم",
-        schedule: input.schedule?.trim() || null,
-        default_fee: input.default_fee,
-      })
-      .select()
-      .single();
-
-    if (error) throw error;
-    return data as Circle;
-  }
-
-  const store = readLocalStore();
-  const circle: Circle = {
-    id: makeId(),
-    name: input.name.trim(),
-    teacher_name: input.teacher_name?.trim() || "الشيخ محمود إبراهيم",
-    schedule: input.schedule?.trim() || null,
-    default_fee: input.default_fee,
-    created_at: now,
-  };
-  store.circles.push(circle);
-  writeLocalStore({ circles: store.circles });
-  return circle;
 }
